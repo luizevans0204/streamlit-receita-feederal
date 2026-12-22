@@ -36,7 +36,7 @@ O arquivo usa `;` como separador, encoding latin-1 e mistura formatos numéricos
 
 ## Como rodar localmente
 
-Requer Python 3.11 ou superior.
+Testado com Python 3.13.
 
 ```bash
 python -m venv .venv
