@@ -66,6 +66,21 @@ if not svc.CAMINHO_CSV.exists():
         st.error(f"Não foi possível baixar os dados: {exc}")
         st.stop()
 
+@st.cache_resource(ttl="12h", show_spinner="Verificando atualização na Receita Federal...")
+def atualizacao_automatica() -> str | None:
+    """Tenta baixar a versão mais recente da fonte oficial (no máximo a cada 12h por servidor).
+
+    Se falhar, mantém o arquivo local e devolve a mensagem de erro.
+    """
+    try:
+        svc.baixar(timeout=60)
+    except Exception as exc:
+        return str(exc)
+    return None
+
+
+erro_atualizacao = atualizacao_automatica()
+
 mtime = svc.data_modificacao()
 try:
     dados = svc.carregar(mtime.timestamp())
@@ -110,6 +125,8 @@ with st.sidebar:
         atualizar()
     st.caption(f"Dados até {fmt_periodo(periodos[-1])}")
     st.caption(f"Arquivo atualizado em {mtime.strftime('%d/%m/%Y %H:%M')}")
+    if erro_atualizacao:
+        st.warning("Não foi possível consultar a fonte oficial agora. Exibindo a última versão salva.")
     st.caption("Fonte: Receita Federal do Brasil")
 
 atipicas_filtro = [u for u in ufs_atipicas if u in ufs]  # sinalizadas e selecionadas
