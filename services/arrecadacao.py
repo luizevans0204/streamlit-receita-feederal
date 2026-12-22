@@ -4,14 +4,17 @@ from __future__ import annotations
 import os
 import tempfile
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
 import requests
 import streamlit as st
 
-URL_FONTE = "https://www.gov.br/receitafederal/dados/arrecadacao-estado.csv"
+# Horário de Brasília (UTC-3). O Brasil não adota horário de verão desde 2019.
+BRASILIA = timezone(timedelta(hours=-3), "BRT")
+
+URL_FONTE ="https://www.gov.br/receitafederal/dados/arrecadacao-estado.csv"
 CAMINHO_CSV = Path(__file__).resolve().parent.parent / "data" / "arrecadacao-estado.csv"
 
 MESES = {
@@ -74,7 +77,7 @@ def baixar(url: str = URL_FONTE, destino: Path | None = None, timeout: int = 120
 
 def data_modificacao(caminho: Path | None = None) -> datetime | None:
     caminho = Path(caminho or CAMINHO_CSV)
-    return datetime.fromtimestamp(caminho.stat().st_mtime) if caminho.exists() else None
+    return datetime.fromtimestamp(caminho.stat().st_mtime, tz=BRASILIA) if caminho.exists() else None
 
 
 def _converter_valor(valor: str, ano: int) -> float | None:
