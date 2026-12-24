@@ -1,0 +1,5 @@
+- Não deixe Nome nem CPF chegar a `data/processed/`; só agregados saem para lá.
+- Não some ativos e inativos sem rótulo que os identifique.
+- Sem mês anterior, mostre não disponível na variação, nunca um zero falso.
+- Cada `git push` na `main` redeploya o app publicado.
+- Rode os testes com `python tests/test_indicadores.py` e `python tests/test_app.py`.
