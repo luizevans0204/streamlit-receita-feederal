@@ -145,43 +145,94 @@ def _massa_total(dados: dict, f: ind.Filtros) -> float:
     return float(t.loc[(t["tipo"] == f.tipo) & (t["mes"] == f.mes), "soma"].sum())
 
 
-def secao_orgaos(dados: dict, f: ind.Filtros) -> None:
-    """Onde está o dinheiro: top 10 órgãos por massa + 'Outros'."""
+def secao_orgaos(dados: dict, f: ind.Filtros, mostrar_ranking: bool = True) -> None:
+    """Onde está o dinheiro: top 10 órgãos por massa + 'Outros'.
+
+    Com filtro de órgão: o ranking continua sobre todos os órgãos (contexto),
+    mas os selecionados ficam em destaque (e entram no gráfico mesmo fora do
+    top 10). Se `mostrar_ranking` for False, a seção é trocada por um aviso.
+    """
+    if f.orgaos and not mostrar_ranking:
+        _titulo("Ranking de órgãos oculto")
+        st.info("Com filtro de órgão, o ranking de todos os órgãos está oculto. "
+                "Para vê-lo com o órgão em destaque, ligue \"Mostrar ranking de todos os "
+                "órgãos\" na barra lateral.")
+        return
     d = dados["orgao"]
     d = d[(d["tipo"] == f.tipo) & (d["mes"] == f.mes)]
     if d.empty:
         st.info("Sem dados de órgãos para o tipo e mês selecionados.")
         return
     total = _massa_total(dados, f)  # total real (agg_mes_tipo), inclui órgãos com n<10
-    d = d.dropna(subset=["soma"])  # órgãos com n<10 têm soma oculta
-    d = d.assign(pct=d["soma"] / total * 100)
-    top = ind.top_n_com_outros(d, "orgao", "soma", 10)
-    # 'Outros' = total real - top 10 (inclui a massa oculta, que só é segura agregada:
-    # a supressão complementar garante 2+ grupos e 10+ pessoas no conjunto oculto).
+    visiveis = d.dropna(subset=["soma"]).sort_values("soma", ascending=False)  # n<10: soma oculta
+    visiveis = visiveis.assign(pct=visiveis["soma"] / total * 100,
+                               posicao=range(1, len(visiveis) + 1))
+    # Top 10 + selecionados fora do top 10 (com soma visível), na ordem do ranking.
+    mostrar = visiveis.head(10)
+    extra = visiveis[visiveis["orgao"].isin(f.orgaos) & ~visiveis["orgao"].isin(mostrar["orgao"])]
+    top = pd.concat([mostrar, extra])[["orgao", "soma", "n_servidores", "posicao"]]
+    # 'Outros' = total real - barras mostradas (inclui a massa oculta, que só é segura
+    # agregada: a supressão complementar garante 2+ grupos e 10+ pessoas no conjunto oculto).
     t = dados["mes_tipo"]
     n_total = int(t.loc[(t["tipo"] == f.tipo) & (t["mes"] == f.mes), "n_servidores"].sum())
-    resto = top["orgao"] == "Outros"
-    soma_resto = total - top.loc[~resto, "soma"].sum()
-    n_resto = n_total - top.loc[~resto, "n_servidores"].sum()
-    if resto.any():
-        top.loc[resto, ["soma", "n_servidores"]] = [soma_resto, n_resto]
-    elif n_resto > 0:
-        top = pd.concat([top, pd.DataFrame([{"orgao": "Outros", "soma": soma_resto,
+    n_resto = n_total - top["n_servidores"].sum()
+    if n_resto > 0:
+        top = pd.concat([top, pd.DataFrame([{"orgao": "Outros", "soma": total - top["soma"].sum(),
                                              "n_servidores": n_resto}])], ignore_index=True)
+    top = top.reset_index(drop=True)
     top["pct"] = top["soma"] / total * 100
-    top["rotulo"] = [r if r == "Outros" else ind.rotulo_orgao(r) for r in top["orgao"]]
-    # Maior órgão (linha 0) e soma dos 10 maiores (todas menos 'Outros').
-    pct_top = top.iloc[0]["pct"]
-    pct_top10 = top.loc[top["orgao"] != "Outros", "pct"].sum()
-    _titulo(ind.titulo_orgaos(top.iloc[0]["rotulo"], pct_top, pct_top10))
+    top["rotulo"] = [o if o == "Outros"
+                     else (f"{int(p)}º " if p > 10 else "") + ind.rotulo_orgao(o)
+                     for o, p in zip(top["orgao"], top["posicao"])]
+    top["destaque"] = top["orgao"].isin(f.orgaos)
+
+    lider = visiveis.iloc[0]
+    pct_top10 = visiveis.head(10)["pct"].sum()
+    if f.orgaos:
+        _titulo(_titulo_orgaos_selecionados(visiveis, d, f, lider))
+    else:
+        _titulo(ind.titulo_orgaos(ind.rotulo_orgao(lider["orgao"]), lider["pct"], pct_top10))
     st.plotly_chart(graficos.fig_orgaos(top), width="stretch")
-    if pct_top > ind.LIMIAR_CONCENTRACAO_ORGAO:
+    if lider["pct"] > ind.LIMIAR_CONCENTRACAO_ORGAO:
         st.caption(esc(f"Concentração: um órgão passa de {ind.formatar_pct(ind.LIMIAR_CONCENTRACAO_ORGAO, 0)} "
                        "da massa (limiar proposto, não aprovado)."))
     st.caption(esc("A massa reflete o tamanho do órgão; não indica quem é mais bem ou mal pago. "
                    "Órgãos com massa oculta (menos de 10 servidores) entram só em 'Outros'."))
-    _nota_filtro(f"usa tipo ({f.tipo}) e mês ({ind.formatar_mes(f.mes)}); "
-                 "NÃO é afetado pelos filtros de órgão e regime (ranking sempre sobre todos os órgãos).")
+    if f.orgaos:
+        _nota_filtro(f"usa tipo ({f.tipo}) e mês ({ind.formatar_mes(f.mes)}); o ranking é sempre "
+                     "sobre todos os órgãos e o(s) órgão(s) selecionado(s) aparecem em destaque.")
+    else:
+        _nota_filtro(f"usa tipo ({f.tipo}) e mês ({ind.formatar_mes(f.mes)}); "
+                     "NÃO é afetado pelo filtro de regime. Com filtro de órgão, o órgão fica em destaque.")
+
+
+def _titulo_orgaos_selecionados(visiveis: pd.DataFrame, d: pd.DataFrame,
+                                f: ind.Filtros, lider) -> str:
+    """Título do ranking quando há órgão selecionado: posição e participação dele."""
+    sel = visiveis[visiveis["orgao"].isin(f.orgaos)]
+    ocultos = d[d["orgao"].isin(f.orgaos) & d["soma"].isna()]
+    lider_txt = (f"{ind.rotulo_orgao(lider['orgao'])} lidera com {ind.formatar_pct(lider['pct'])}")
+    if len(f.orgaos) == 1:
+        if sel.empty:
+            motivo = ("massa oculta (menos de 10 servidores)" if not ocultos.empty
+                      else "sem dados neste tipo e mês")
+            return f"{ind.rotulo_orgao(f.orgaos[0])}: {motivo}; {lider_txt}"
+        r = sel.iloc[0]
+        if r["posicao"] == 1:
+            return (f"{ind.rotulo_orgao(r['orgao'])} é o maior órgão em massa salarial bruta, "
+                    f"com {_pct(r['pct'])} do total")
+        return (f"{ind.rotulo_orgao(r['orgao'])} é o {int(r['posicao'])}º órgão em massa salarial "
+                f"bruta, com {_pct(r['pct'])} do total; {lider_txt}")
+    texto = (f"Os órgãos selecionados somam {_pct(sel['pct'].sum())} da massa salarial "
+             f"bruta; {lider_txt}")
+    if not ocultos.empty:
+        texto += (f" ({len(ocultos)} de {len(f.orgaos)} com massa oculta, fora da soma)")
+    return texto
+
+
+def _pct(v: float) -> str:
+    """Percentual com 1 casa; abaixo de 0,1% usa 2 casas para não virar '0,0%'."""
+    return ind.formatar_pct(v, 2 if v < 0.1 else 1)
 
 
 def secao_faixas(dados: dict, f: ind.Filtros) -> None:
@@ -269,6 +320,67 @@ def secao_ativos_inativos(dados: dict, f: ind.Filtros) -> None:
     st.plotly_chart(graficos.fig_ativos_inativos(d.reset_index()), width="stretch")
     _nota_filtro("sempre mostra os dois tipos no mês comum; NÃO é afetado pelos filtros "
                  "(os tipos são rotulados e nunca somados).")
+
+
+def _contagem_top(d: pd.DataFrame, col: str, selecionados: list[str], n_top: int,
+                  rotulador) -> pd.DataFrame:
+    """Top N por contagem + selecionados fora do top + 'Outros'; com pct e destaque."""
+    d = d.sort_values("n_servidores", ascending=False).reset_index(drop=True)
+    total = d["n_servidores"].sum()
+    d["posicao"] = range(1, len(d) + 1)
+    mostrar = pd.concat([d.head(n_top), d.iloc[n_top:][d.iloc[n_top:][col].isin(selecionados)]])
+    resto = total - mostrar["n_servidores"].sum()
+    linhas = [{"rotulo": (f"{p}º " if p > n_top else "") + rotulador(v), "n": n,
+               "destaque": v in selecionados}
+              for v, n, p in zip(mostrar[col], mostrar["n_servidores"], mostrar["posicao"])]
+    if resto > 0:
+        linhas.append({"rotulo": f"Outros ({len(d) - len(mostrar)})", "n": resto, "destaque": False})
+    out = pd.DataFrame(linhas)
+    if not selecionados and not out.empty:
+        out.loc[0, "destaque"] = True  # sem filtro, destaca o maior
+    out["pct"] = out["n"] / total * 100
+    return out
+
+
+def secao_inativos_composicao(dados: dict, f: ind.Filtros) -> None:
+    """Quantos inativos (aposentados e pensionistas) há em cada órgão e regime.
+
+    Usa o mês mais recente com inativos. Mostra o ESTOQUE de inativos, não quantos
+    se aposentaram no período: a base não liga o ativo à mesma pessoa depois de
+    inativa. Quando houver mais meses de inativos, este é o ponto para a série.
+    Contagens (n) são publicadas para todos os grupos; valores em R$ não aparecem aqui.
+    """
+    org, reg = dados["orgao"], dados["regime"]
+    meses = org.loc[org["tipo"] == "inativos", "mes"]
+    if meses.empty:
+        st.info("Não há dados de inativos nos agregados.")
+        return
+    mes = meses.max()
+    o = org[(org["tipo"] == "inativos") & (org["mes"] == mes)]
+    r = reg[(reg["tipo"] == "inativos") & (reg["mes"] == mes)]
+    total = int(o["n_servidores"].sum())
+    top_o = _contagem_top(o, "orgao", f.orgaos, 10, ind.rotulo_orgao)
+    top_r = _contagem_top(r, "regime", f.regimes, 10, lambda v: v)
+    lider_o = o.sort_values("n_servidores", ascending=False).iloc[0]
+    lider_r = r.sort_values("n_servidores", ascending=False).iloc[0]
+    _titulo(f"{ind.formatar_inteiro(total)} inativos em {ind.formatar_mes(mes)}: "
+            f"{ind.rotulo_orgao(lider_o['orgao'])} reúne "
+            f"{ind.formatar_pct(lider_o['n_servidores'] / total * 100)}, e o regime "
+            f"{lider_r['regime']} soma {ind.formatar_pct(lider_r['n_servidores'] / total * 100)}")
+    st.caption(esc(f"Inativos (aposentados e pensionistas) existem só em {ind.formatar_mes(mes)}: "
+                   "é a fotografia desse mês, não quantos se aposentaram ao longo de 2026. "
+                   "A base não liga o servidor ativo à mesma pessoa depois de inativa."))
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**Por órgão** (10 maiores)")
+        st.plotly_chart(graficos.fig_contagem(top_o), width="stretch")
+    with c2:
+        st.markdown("**Por regime de trabalho**")
+        st.plotly_chart(graficos.fig_contagem(top_r), width="stretch")
+    st.caption(esc("Contagem de vínculos de inativos (quem tem dois benefícios conta duas vezes). "
+                   "Pensionistas entram como inativos, como na fonte."))
+    _nota_filtro("usa sempre os inativos do mês mais recente com dados; os filtros de órgão e "
+                 "regime só destacam o(s) selecionado(s); tipo e mês não se aplicam.")
 
 
 def secao_evolucao(serie: pd.DataFrame, escopo: str, f: ind.Filtros) -> None:

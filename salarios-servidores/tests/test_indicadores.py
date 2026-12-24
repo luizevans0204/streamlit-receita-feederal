@@ -219,3 +219,13 @@ def test_titulo_faixas_mediana_em_20k():
 def test_titulo_kpis_massa_oculta():
     t = ind.titulo_kpis(1, float("nan"), pd.Timestamp("2026-07-01"), "inativos")
     assert "massa oculta" in t
+
+
+def test_contagem_top_inclui_selecionado_fora_do_top():
+    from components.secoes import _contagem_top
+    d = pd.DataFrame({"orgao": list("abcdef"), "n_servidores": [60, 50, 40, 30, 20, 10]})
+    r = _contagem_top(d, "orgao", ["e"], 2, lambda v: v)
+    assert list(r["rotulo"]) == ["a", "b", "5º e", "Outros (3)"]
+    assert r["n"].sum() == 210 and r["pct"].sum() == pytest.approx(100)
+    assert list(r["destaque"]) == [False, False, True, False]
+    assert _contagem_top(d, "orgao", [], 2, lambda v: v)["destaque"].iloc[0]  # sem filtro: maior

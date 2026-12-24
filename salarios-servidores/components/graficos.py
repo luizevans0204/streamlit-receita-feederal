@@ -44,13 +44,15 @@ def _layout(fig: go.Figure, altura: int, titulo_x: str | None = None,
 def fig_orgaos(df: pd.DataFrame) -> go.Figure:
     """Barras horizontais por massa (top 10 + Outros).
 
-    Espera colunas: rotulo, soma, n_servidores, pct (% da massa total).
-    A primeira linha (maior órgão) fica em azul; 'Outros' em cinza claro.
+    Espera colunas: rotulo, soma, n_servidores, pct (% da massa total) e,
+    opcional, destaque (bool). Sem destaque, a primeira linha (maior órgão)
+    fica em azul; com destaque, só os órgãos marcados ficam em azul.
+    'Outros' em cinza claro.
     """
-    cores = []
-    for i, r in enumerate(df["rotulo"]):
-        cores.append(COR_CONTEXTO_CLARO if r == "Outros" else
-                     COR_DESTAQUE if i == 0 else COR_CONTEXTO)
+    destaque = (df["destaque"].tolist() if "destaque" in df.columns and df["destaque"].any()
+                else [i == 0 for i in range(len(df))])
+    cores = [COR_CONTEXTO_CLARO if r == "Outros" else COR_DESTAQUE if dst else COR_CONTEXTO
+             for r, dst in zip(df["rotulo"], destaque)]
     fig = go.Figure(go.Bar(
         x=df["soma"], y=df["rotulo"], orientation="h", marker_color=cores,
         text=[f"{ind.formatar_brl_compacto(s)} ({ind.formatar_pct(p)})"
@@ -64,7 +66,7 @@ def fig_orgaos(df: pd.DataFrame) -> go.Figure:
     fig.update_yaxes(autorange="reversed")  # maior no topo
     fig.update_xaxes(rangemode="tozero", showticklabels=False, showgrid=False,
                      range=[0, float(df["soma"].max()) * 1.35])
-    return _layout(fig, 430)
+    return _layout(fig, max(430, 36 * len(df) + 40))
 
 
 def fig_faixas(df: pd.DataFrame, media: float, mediana: float,
@@ -164,6 +166,27 @@ def fig_ativos_inativos(df: pd.DataFrame) -> go.Figure:
     _layout(fig, 360, titulo_y="Remuneração bruta (R$)")
     fig.update_layout(showlegend=True, legend=dict(orientation="h", y=1.1, x=0))
     return fig
+
+
+def fig_contagem(df: pd.DataFrame, cor: str = COR_INATIVOS) -> go.Figure:
+    """Barras horizontais de contagem de pessoas (maior no topo).
+
+    Espera colunas: rotulo, n, pct (% do total de pessoas) e destaque (bool).
+    Destacados na cor `cor`; demais em cinza; 'Outros' em cinza claro.
+    """
+    cores = [COR_CONTEXTO_CLARO if r.startswith("Outros") else cor if dst else COR_CONTEXTO
+             for r, dst in zip(df["rotulo"], df["destaque"])]
+    fig = go.Figure(go.Bar(
+        x=df["n"], y=df["rotulo"], orientation="h", marker_color=cores,
+        text=[f"{ind.formatar_inteiro(n)} ({ind.formatar_pct(p)})" for n, p in zip(df["n"], df["pct"])],
+        textposition="outside", cliponaxis=False,
+        customdata=df[["pct"]].to_numpy(),
+        hovertemplate="<b>%{y}</b><br>Pessoas: %{x:,.0f}<br>% do total: %{customdata[0]:.1f}<extra></extra>",
+    ))
+    fig.update_yaxes(autorange="reversed")
+    fig.update_xaxes(rangemode="tozero", showticklabels=False, showgrid=False,
+                     range=[0, float(df["n"].max()) * 1.45])
+    return _layout(fig, max(300, 36 * len(df) + 40))
 
 
 def fig_evolucao(df: pd.DataFrame, cor: str = COR_DESTAQUE) -> go.Figure:
