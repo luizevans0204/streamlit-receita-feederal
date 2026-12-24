@@ -127,6 +127,13 @@ with st.sidebar:
     opcoes_regime = sorted(dados["regime"]["regime"].unique())
     orgaos = st.multiselect("Órgão (vazio = todos)", opcoes_orgao, key="orgaos",
                             help="Afeta KPIs, evolução mensal e tabela. Não afeta os demais gráficos.")
+    # Só aparece com órgão selecionado: ranking com destaque (padrão) ou oculto.
+    mostrar_ranking = True
+    if orgaos:
+        mostrar_ranking = st.toggle("Mostrar ranking de todos os órgãos", value=True,
+                                    key="mostrar_ranking",
+                                    help="Ligado: o ranking mostra todos os órgãos com o "
+                                         "selecionado em destaque. Desligado: o ranking some.")
     regimes = st.multiselect("Regime de trabalho (vazio = todos)", opcoes_regime, key="regimes",
                              help="Afeta KPIs e evolução mensal. Não afeta os demais gráficos. "
                                   "Não é possível cruzar com órgão.")
@@ -150,7 +157,7 @@ elif orgaos and regimes:
 if not sem_dados:
     secoes.secao_kpis(serie, escopo, filtros, dados["qualidade"])
     st.divider()
-secoes.secao_orgaos(dados, filtros)
+secoes.secao_orgaos(dados, filtros, mostrar_ranking)
 st.divider()
 secoes.secao_faixas(dados, filtros)
 st.divider()
@@ -159,6 +166,8 @@ st.divider()
 secoes.secao_regime(dados, filtros)
 st.divider()
 secoes.secao_ativos_inativos(dados, filtros)
+st.divider()
+secoes.secao_inativos_composicao(dados, filtros)
 st.divider()
 if not sem_dados:
     secoes.secao_evolucao(serie, escopo, filtros)
