@@ -1,0 +1,4 @@
+[theme]
+# Tema claro fixo: o CSS do painel e os gráficos usam texto escuro sobre fundo branco.
+base = "light"
+textColor = "#1F2933"

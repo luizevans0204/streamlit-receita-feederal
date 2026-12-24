@@ -1,0 +1,4 @@
+# Pipeline (run.py) e testes: não são necessários no deploy do app.
+-r requirements.txt
+requests==2.34.2
+pytest==9.2.0

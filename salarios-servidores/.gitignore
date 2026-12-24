@@ -1,0 +1,8 @@
+# Arquivos brutos contêm Nome/CPF mascarado: nunca versionar
+data/raw/
+__pycache__/
+.pytest_cache/
+*.part
+.venv/
+.streamlit/secrets.toml
+docs/*.wav

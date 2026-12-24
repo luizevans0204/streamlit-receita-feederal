@@ -1,0 +1,13 @@
+Apresentação do painel de remuneração dos servidores de Santa Catarina.
+
+Este painel foi feito para gestores do Estado. Ele responde a uma única pergunta: quanto o Estado gasta com a remuneração bruta dos servidores, e onde esse valor se concentra. Antes de tudo, um aviso importante. O portal de dados abertos não publicou nenhum arquivo de 2025. Só existem dados de servidores ativos de julho a outubro de 2026, e de inativos apenas em julho de 2026. Por isso, o painel não faz comparação anual nem aponta tendência.
+
+Primeiro bloco: o tamanho da folha. Três indicadores. O número de servidores, que em outubro de 2026 é de cerca de 119 mil ativos. A massa salarial bruta mensal, que passa de um bilhão de reais. E a variação de um mês para o outro. Os agentes escolheram esses três porque respondem a duas perguntas de gestor: quanto custa, e se mudou. A variação só é calculada entre meses seguidos. Quando não há mês anterior, o painel mostra não disponível, e nunca um zero falso.
+
+Segundo bloco: quanto cada servidor recebe. Aqui entram a média, a mediana, e os percentis dez e noventa. A média ativa é de cerca de oito mil e oitocentos reais, mas a mediana é de cerca de seis mil e quinhentos. Essa diferença existe porque poucos valores muito altos puxam a média para cima. Por isso a mediana sempre aparece ao lado da média, e o painel avisa quando a média passa de quinze por cento acima da mediana. A razão entre o percentil noventa e o dez, perto de dez nos ativos, mostra o tamanho da desigualdade entre as pontas.
+
+Terceiro bloco: onde está o dinheiro. O ranking dos dez órgãos com maior massa mostra a concentração de despesa, e um alerta marca qualquer órgão acima de vinte por cento do total. O ranking por média, cargos e regimes de trabalho só mostra grupos com pelo menos dez servidores. Essa regra protege a privacidade e evita números instáveis. As faixas salariais mostram onde se concentram os servidores, de até três mil reais até mais de vinte mil.
+
+Quarto bloco: confiança e limites. Um indicador mede a porcentagem de linhas sem valor informado, hoje perto de zero. Algumas regras valem para tudo. O valor é sempre chamado de remuneração bruta, nunca de salário, porque a fonte não traz o líquido. Ativos e inativos nunca são somados sem rótulo. E o painel usa só dados agregados, sem nomes nem CPF. O painel não responde sobre descontos, verbas separadas, equidade ou evolução de longo prazo. E os limites de alerta são propostas do analista, ainda sem aprovação dos responsáveis.
+
+O código está na pasta salarios-servidores. Para abrir o painel, rode streamlit run dashboard_sc.py. Obrigado.

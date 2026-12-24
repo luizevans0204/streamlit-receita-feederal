@@ -1,0 +1,4 @@
+# Dependências do app Streamlit (o que o deploy instala). Versões testadas.
+streamlit==1.69.0
+pandas==3.1.2
+plotly==7.3.0
